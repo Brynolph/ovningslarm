@@ -25,6 +25,15 @@ import com.google.firebase.messaging.FirebaseMessaging
 class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
 
+    companion object {
+        /** Satt medan appen syns på skärmen. */
+        @Volatile var visible: MainActivity? = null
+    }
+
+    fun openLarm(id: String) {
+        if (::web.isInitialized) web.evaluateJavascript("window.ovnOpenLarm&&window.ovnOpenLarm(" + org.json.JSONObject.quote(id) + ")", null)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,12 +67,18 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val id = intent.getStringExtra("larm")
-        if (id != null) web.evaluateJavascript("window.ovnOpenLarm&&window.ovnOpenLarm(" + org.json.JSONObject.quote(id) + ")", null)
+        if (id != null) openLarm(id)
     }
 
     override fun onResume() {
         super.onResume()
+        visible = this
         if (::web.isInitialized) web.evaluateJavascript("window.ovnResume&&window.ovnResume()", null)
+    }
+
+    override fun onPause() {
+        if (visible === this) visible = null
+        super.onPause()
     }
 
     private fun urlFor(i: Intent?): String {
@@ -121,9 +136,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** Stänger larmnotisen (och dess signal) när larmet kvitterats i appen. */
         @JavascriptInterface
-        fun testLarm() {
-            LarmService.showLarm(this@MainActivity, "test-lokal", "ÖVNING – Test", "Så här låter larmet.")
+        fun dismiss(id: String) {
+            LarmService.dismiss(this@MainActivity, id)
         }
     }
 }
