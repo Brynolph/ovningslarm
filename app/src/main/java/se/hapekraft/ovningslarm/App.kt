@@ -18,24 +18,51 @@ class App : Application() {
 
     private fun createChannels() {
         val nm = getSystemService(NotificationManager::class.java)
-        val sound = Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + packageName + "/" + R.raw.larm)
+        // Ta bort den gamla gemensamma kanalen från första versionen
+        nm.deleteNotificationChannel("larm_v1")
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        val larm = NotificationChannel(CHANNEL_LARM, "Larm", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Larm under övningen. Spelar larmsignal även när telefonen är låst."
-            setSound(sound, attrs)
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0, 800, 300, 800, 300, 800, 300, 1500)
-            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
-            setBypassDnd(true)
+        for ((ljud, namn) in LJUD) {
+            val res = resources.getIdentifier("ljud_$ljud", "raw", packageName)
+            val uri = Uri.parse(ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + packageName + "/" + res)
+            val ch = NotificationChannel(channelId(ljud), namn, NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Larmsignal: $namn"
+                setSound(uri, attrs)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 800, 300, 800, 300, 800, 300, 1500)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                setBypassDnd(true)
+            }
+            nm.createNotificationChannel(ch)
         }
-        nm.createNotificationChannel(larm)
     }
 
     companion object {
-        const val CHANNEL_LARM = "larm_v1"
+        /** Ljud-id och kanalnamn som visas i telefonens inställningar. */
+        val LJUD = listOf(
+            "flyglarm" to "Flyglarm och beredskapslarm",
+            "viktigt" to "Viktigt meddelande",
+            "faran" to "Faran över",
+            "evakuera" to "Evakuera och lämna platsen",
+            "skadad" to "Skadad",
+            "zon" to "Zonbyte",
+            "pip" to "Övriga larm och meddelanden"
+        )
+
+        fun channelId(ljud: String) = "larm_${ljud}_v2"
+
+        /** Vilken signal varje larmtyp får. */
+        fun ljudFor(typ: String): String = when {
+            typ == "flyglarm" || typ == "beredskap" -> "flyglarm"
+            typ == "viktigt" -> "viktigt"
+            typ == "faran" -> "faran"
+            typ == "evakuera" || typ == "lamna" -> "evakuera"
+            typ == "skadad" || typ == "duskadad" -> "skadad"
+            typ.startsWith("zon_") -> "zon"
+            else -> "pip"
+        }
 
         fun initFirebase(app: Application) {
             if (FirebaseApp.getApps(app).isNotEmpty()) return
