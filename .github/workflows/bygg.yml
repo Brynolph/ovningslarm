@@ -20,6 +20,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
+      - name: Skapa larmsignaler
+        run: python3 tools/ljud.py
       - name: Bygg APK
         run: gradle :app:assembleRelease --no-daemon
       - name: Byt namn
